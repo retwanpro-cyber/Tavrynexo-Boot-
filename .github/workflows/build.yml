@@ -9,12 +9,34 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+
       - name: Configure
         run: cmake -S . -B build -A x64
+
       - name: Build
         run: cmake --build build --config Release
+
+      - name: Package MSIX (Microsoft Store)
+        shell: pwsh
+        run: |
+          $stage = "msix_stage"
+          New-Item -ItemType Directory -Path $stage | Out-Null
+          Copy-Item build/Release/TavrynexoBoot.exe $stage/
+          Copy-Item msix/AppxManifest.xml $stage/
+          Copy-Item msix/Assets $stage/Assets -Recurse
+          $mk = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\makeappx.exe" |
+                Sort-Object FullName -Descending | Select-Object -First 1
+          & $mk.FullName pack /d $stage /p TavrynexoBoot_1.0.0.0_x64.msix /o
+          if ($LASTEXITCODE -ne 0) { throw "makeappx failed" }
+
       - name: Upload exe
         uses: actions/upload-artifact@v4
         with:
-          name: TavrynexoBoot-x64
+          name: TavrynexoBoot-exe
           path: build/Release/TavrynexoBoot.exe
+
+      - name: Upload MSIX
+        uses: actions/upload-artifact@v4
+        with:
+          name: TavrynexoBoot-msix
+          path: TavrynexoBoot_1.0.0.0_x64.msix
